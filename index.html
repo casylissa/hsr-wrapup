@@ -51,7 +51,7 @@ button,select,input,.f{font-size:16px;min-height:42px}input[type=checkbox]{min-h
 #view{touch-action:none}
 .b.hz{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-content:center;padding:12px 16px}.hz>.tag,.hz>.val{grid-column:1}.hz>.val{font-size:34px}.hz>.txt{grid-column:2;grid-row:1/span 2;align-self:center;text-align:right;font-size:14px}
 #page.short .badge{display:none}#page.short .stars{top:46px}#page.short #body{top:64px}#page.short .yr{display:block;margin-top:-18px}
-.y0{min-height:0}.y0 .yr{font-size:180px;letter-spacing:-4px;opacity:.55}.uid{display:inline-block;font-weight:700;font-size:17px;color:#c8cce6}#page.short .y0 .yr{margin-top:-10px}#page>.uid{position:absolute;top:74px;right:46px}
+.y0{min-height:0}.y0 .yr{font-size:180px;letter-spacing:-4px;opacity:.55}.uid{display:inline-block;font-weight:700;font-size:17px;color:#c8cce6}#page.short .y0 .yr{margin-top:-10px}#page>.uid{position:absolute;top:74px;right:46px}#page.short>.uid{top:48px}#page.short #body:has(>.y0){top:40px}
 #side{scrollbar-width:thin;color-scheme:dark}button>*{pointer-events:none}svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #side .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}#side .tabs button,.g button,.g .f{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;margin:0;padding:8px 2px;font-size:11px;line-height:1.2;text-align:center}
 .card{background:#10153a;border:1px solid #262d57;border-radius:14px;padding:10px;margin-top:10px}.card h4{margin:0 0 8px;display:flex;gap:6px;align-items:center;font-size:13px}
@@ -132,9 +132,9 @@ if(b.t=='list')h+=`<div class="list">${b.list.length?b.list.map(x=>{const c=x.p<
 return`<div class="b ${b.c} ${b.s} ${sel===i?'sel':''} ${b.t=='quote'?'qb':''} ${b.lk?'lk':ratio<1200&&b.t=='stat'&&b.w<=6&&!b.mini?'hz':''} " data-i="${i}" style="grid-column:span ${b.w}">${h}</div>`}
 function render(){later();const p=pg(),used=pages.filter(x=>x.use),n=used.indexOf(p),el=$('#page');
 el.style.height=ratio+'px';el.classList.toggle('short',ratio<1200);el.style.backgroundImage=`url(${BG[p.bg]})`;
-const uid=cur||p.uidOn===false?'':E('uid',p.uid||'UID: ...','uid'),tall=ratio>=1200;el.innerHTML=`<div class="frame"></div>${E('badge',p.badge,'badge')}${tall?uid:''}<div id="body"><div class="head ${cur?'':'y0'}" style="top:${p.ty}px">${cur?'':(tall?'':uid)+E('year',year,'yr')}${E('title',p.title,'title')}${p.sub?E('sub',p.sub,'sub','color:'+C[p.sc]):''}</div><div class="grid" style="position:relative;top:${p.ty}px">${p.blocks.map((b,i)=>block(b,i,p)).join('')}</div></div>${p.pills.map((q,i)=>`<div class="pill" data-pill="${i}" style="left:${q.x}px;top:${Math.min(q.y,ratio-60)}px"><span contenteditable="plaintext-only" data-k="p${i}">${esc(q.t)}</span><span class="ui" data-del="${i}" style="right:-12px;top:-12px">×</span></div>`).join('')}<div class="foot"><div>Chuyến tàu <span>${esc(year)}</span></div><div class="stars">${used.map((_,i)=>i<n?`<b>${ic('star')}</b>`:i==n?`<em>${ic('star')}</em>`:`<i>${ic('star')}</i>`).join('')}</div><div style="text-align:right">Hành trình đến những vì sao</div></div>`;fit()}
+const uid=cur||p.uidOn===false?'':E('uid',p.uid||'UID: ...','uid');el.innerHTML=`<div class="frame"></div>${E('badge',p.badge,'badge')}${uid}<div id="body"><div class="head ${cur?'':'y0'}" style="top:${p.ty}px">${cur?'':E('year',year,'yr')}${E('title',p.title,'title')}${p.sub?E('sub',p.sub,'sub','color:'+C[p.sc]):''}</div><div class="grid" style="position:relative;top:${p.ty}px">${p.blocks.map((b,i)=>block(b,i,p)).join('')}</div></div>${p.pills.map((q,i)=>`<div class="pill" data-pill="${i}" style="left:${q.x}px;top:${Math.min(q.y,ratio-60)}px"><span contenteditable="plaintext-only" data-k="p${i}">${esc(q.t)}</span><span class="ui" data-del="${i}" style="right:-12px;top:-12px">×</span></div>`).join('')}<div class="foot"><div>Chuyến tàu <span>${esc(year)}</span></div><div class="stars">${used.map((_,i)=>i<n?`<b>${ic('star')}</b>`:i==n?`<em>${ic('star')}</em>`:`<i>${ic('star')}</i>`).join('')}</div><div style="text-align:right">Hành trình đến những vì sao</div></div>`;fit()}
 function fit(){const el=$('#page'),v=$('#view'),s=Math.min(1,(v.clientWidth-parseFloat(getComputedStyle(v).paddingLeft))/820,v.clientHeight/ratio);$('#wrap').style.width=820*s+'px';el.style.transform=`scale(${s})`;$('#wrap').style.height=ratio*s+'px';
-const b=$('#body'),H=ratio-(ratio<1200?184:250);let k=1;
+const b=$('#body'),H=ratio-(ratio<1200?(cur?184:160):250);let k=1;
 for(let n=0;n<5;n++){Object.assign(b.style,{width:728/k+'px',height:H/k+'px',left:46+(728-728/k)/2+'px',right:'auto',bottom:'auto',transform:`scale(${k})`});fill();const g=$('.grid'),need=g.offsetTop+g.offsetHeight;if(need*k<=H+1)break;k=H/need}
 handles();place()}
 // Ô ảnh nhận hết chỗ thừa; ô chữ giữ chiều cao đặt sẵn, chỉ nở khi chữ dài ra
@@ -156,6 +156,9 @@ fixed.forEach(r=>r.size=r.pref-(r.pref-r.min)*q);
 let left=avail-sum(fixed,'size'),open=[...flex];
 for(let again=true;again&&open.length;){again=false;const W=sum(open,'weight'),low=open.find(r=>left*r.weight/W<r.min);if(low){low.size=low.min;left-=low.min;open.splice(open.indexOf(low),1);again=true}else open.forEach(r=>r.size=left*r.weight/W)}
 if(ratio<1200&&p.blocks.some(b=>b.ar))R.forEach(r=>r.size=avail/R.length);
+grid.dataset.min=R.map(r=>Math.ceil(r.min)).join();
+// đã chỉnh tay: giữ chiều cao từng hàng, chênh lệch dồn vào ảnh trước rồi mới tới ô khác
+if(p.manual){R.forEach((r,i)=>r.size=Math.max(Math.ceil(r.min),...rows[i].map(x=>x.b.h)));const img=R.map((r,i)=>rows[i].some(x=>x.b.t.startsWith('img'))?r:0).filter(r=>r),order=[...img,...R.filter(r=>!img.includes(r)).reverse()];let d=avail-sum(R,'size');if(d>0)(img[0]||R.at(-1)).size+=d;else for(const r of order){const c=Math.min(-d,r.size-Math.ceil(r.min));r.size-=c;d+=c}}
 grid.style.alignItems='';els.forEach(el=>el.style.height=el.style.minHeight='');
 grid.style.gridTemplateRows=R.map(r=>Math.floor(r.size)+'px').join(' ')}
 // tay kéo nằm đúng trong khoảng gap 16px
@@ -334,14 +337,21 @@ const bk=t.closest('.b');if(bk&&sel!==+bk.dataset.i){sel=+bk.dataset.i;$('#side'
 document.addEventListener('pointerdown',e=>{const t=e.target,d=t.dataset,p=pg(),q=t.closest('.pill'),s=$('#page').getBoundingClientRect().width/820;
 let o,move;const x0=e.clientX,y0=e.clientY;
 const hs=()=>document.querySelectorAll('.grid>.b').forEach(el=>p.blocks[el.dataset.i].h=el.offsetHeight);
-if(d.row){hs();const[A,Z]=d.row.split('|').map(x=>x.split(',').map(i=>[p.blocks[i],p.blocks[i].h]));move=(_,y)=>{y=Math.max(90-Math.min(...A.map(x=>x[1])),Math.min(y,Math.min(...Z.map(x=>x[1]))-90));A.forEach(([b,h])=>b.h=h+y);Z.forEach(([b,h])=>b.h=h-y)}}
-else if(d.cw){const[a,b]=d.cw.split(',').map(i=>p.blocks[i]),w=a.w,t=a.w+b.w;move=x=>{a.w=Math.max(3,Math.min(t-3,w+Math.round(x/64)));b.w=t-a.w}}
+if(d.row){const g=$('.grid'),S=g.style.gridTemplateRows.split(' ').map(parseFloat),M=g.dataset.min.split(',').map(Number),R=[];[...g.children].forEach(el=>{const r=R.at(-1);r&&r.top==el.offsetTop?r.push(el):R.push(Object.assign([el],{top:el.offsetTop}))});const blocks=R.map(r=>r.map(el=>p.blocks[el.dataset.i])),n=R.findIndex(r=>r.some(el=>el.dataset.i==d.row.split(/[,|]/)[0])),img=blocks.map((r,i)=>r.some(b=>b.t.startsWith('img'))?i:-1).filter(i=>i>=0),above=img.filter(i=>i<=n).at(-1),I=above??img[0],all=S.map((_,i)=>i),before=all.slice(0,n+1).reverse(),after=all.slice(n+1);
+move=(_,y)=>{const H=[...S],down=y>0;let gain,give;
+// ảnh ở trên: vạch điều khiển các ô bên dưới; ảnh ở dưới: các ô bên trên; không có ảnh: chia hai phía
+if(I==null){gain=down?n:n+1;give=down?after:before}else if(above!=null){gain=down?I:n+1;give=down?after:[I,...before.filter(i=>i!=I)]}else{gain=down?n:I;give=down?[I,...after.filter(i=>i!=I)]:before}
+let need=Math.round(Math.abs(y));for(const i of give){const c=Math.max(0,Math.min(need,H[i]-M[i]));H[i]-=c;H[gain]+=c;need-=c}
+p.manual=1;blocks.forEach((r,i)=>r.forEach(b=>{b.h0??=b.h;b.h=H[i]}))}}
+else if(d.cw){const[a,b]=d.cw.split(',').map(i=>{const k=p.blocks[i];k.w=parseInt($(`.grid>.b[data-i="${i}"]`).style.gridColumnStart.replace('span ',''))||k.w;return k}),w=a.w,t=a.w+b.w;move=x=>{a.w=Math.max(3,Math.min(t-3,w+Math.round(x/64)));b.w=t-a.w}}
 else if(d.split){o=p.blocks[d.split];const q=o.split||.5,W=t.parentNode.offsetWidth;move=x=>o.split=Math.max(.2,Math.min(.8,q+x/W))}
 else if(d.ty!=null){const y=p.ty;move=(_,dy)=>p.ty=Math.max(-20,Math.min(300,y+dy))}
 else if(q&&!d.del){o=p.pills[q.dataset.pill];const{x,y}=o;move=(dx,dy)=>{o.x=Math.max(0,Math.min(760,x+dx));o.y=Math.max(0,Math.min(ratio-50,y+dy))}}
 else return;
-let moved=false;const m=ev=>{const dx=(ev.clientX-x0)/s,dy=(ev.clientY-y0)/s;if(!moved&&Math.hypot(dx,dy)<5)return;moved=true;move(dx,dy);render()},up=()=>{removeEventListener('pointermove',m);removeEventListener('pointerup',up)};
-addEventListener('pointermove',m);addEventListener('pointerup',up)});
+let moved=false;const m=ev=>{const dx=(ev.clientX-x0)/s,dy=(ev.clientY-y0)/s;if(!moved&&Math.hypot(dx,dy)<5)return;moved=true;move(dx,dy);render()},up=()=>{removeEventListener('pointermove',m);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};
+addEventListener('pointermove',m);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+// chạm đúp vào vạch: trở về tự chia
+document.addEventListener('dblclick',e=>{if(!e.target.dataset.row)return;const p=pg();delete p.manual;p.blocks.forEach(b=>{if(b.h0!=null){b.h=b.h0;delete b.h0}});render();later()});
 const copy=o=>Array.isArray(o)?o.map(copy):o&&typeof o=='object'?Object.fromEntries(Object.entries(o).map(([k,v])=>[k,copy(v)])):o;
 const same=(a,b)=>a===b||!!a&&!!b&&typeof a=='object'&&typeof b=='object'&&Object.keys(a).length==Object.keys(b).length&&Object.keys(a).every(k=>same(a[k],b[k]));
 let past=[],next=[],last,timer,down=false;
