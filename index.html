@@ -222,19 +222,42 @@ const load=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src
 const prep=u=>new Promise(r=>{const m=new Image;m.onload=()=>{const k=Math.min(3,2200/m.width),c=document.createElement('canvas');c.width=m.width*k;c.height=m.height*k;const x=c.getContext('2d');x.filter='grayscale(1) invert(1) contrast(1.4)';x.drawImage(m,0,0,c.width,c.height);r(c)};m.src=u});
 const plain=x=>x.normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/gi,'d').toLowerCase();
 // tên, mẫu nhãn (không dấu), kiểu số: i = số nguyên, s = tốc độ, p = phần trăm
-const STAT=[['HP',/\bhp\b/,'i'],['DEF',/phong ?thu|\bdef\b/,'i'],['Tấn công',/tan ?cong(?! ?kich)|\batk\b/,'i'],['TLBK',/(ty|ti) ?le ?bao|crit rate/,'p'],['STBK',/sat ?thuong ?bao|st ?bao|crit dmg|(?<!le )\bbao\b/,'p'],['Tốc độ',/toc ?do|\bspd\b|speed/,'s'],['Kích phá',/kich ?pha|break effect/,'p'],['Hồi NL',/hieu ?suat ?hoi|hoi ?nang|energy/,'p'],['Kháng HƯ',/khang ?hieu|effect res/,'p'],['Chính xác',/chinh ?xac|effect hit/,'p'],['Tăng ST',/tang ?(sat ?thuong|st)|dmg boost/,'p']];
+const STAT=[['HP',/\bhp\b/,'i'],['DEF',/phong ?thu|\bdef\b/,'i'],['Tấn công',/tan ?cong(?! ?kich)|\batk\b/,'i'],['TLBK',/(ty|ti) ?le ?bao|crit rate/,'p'],['STBK',/sat ?thuong ?bao|st ?bao|crit dmg|(?<!le )\bbao\b/,'p'],['Tốc độ',/toc ?do|\bspd\b|speed/,'s'],['Kích phá',/kich ?pha|break effect/,'p'],['Hồi NL',/hieu ?suat ?hoi|hoi ?nang|energy/,'p'],['Kháng HƯ',/khang ?hieu|effect res/,'p'],['Chính xác',/chinh ?xac|effect hit/,'p'],['Tăng ST',/tang ?(sat ?thuong|st)|dmg boost|(physical|fire|ice|lightning|wind|quantum|imaginary) dmg/,'p']];
 function fixNum(x,type){x=x.replace(/,/g,'.').replace(/[^\d.]/g,'').replace(/^\.+|\.+$/g,'');const d=x.replace(/\./g,'');if(!d)return'';if(type=='i')return d;
 if(type=='s')return x.includes('.')?x:d.length>3?d.slice(0,-2)+'.'+d.slice(-2):d;return(d.length>1?d.slice(0,-1)+'.'+d.slice(-1):d)+'%'}
 let names;
+// card showcase ngang: chỉ đọc cột chỉ số, tự chuyển xám + đảo màu (không dùng ctx.filter)
+function cut(img,x,y,w,h,z){const c=document.createElement('canvas');c.width=Math.round(w*z)+40;c.height=Math.round(h*z)+40;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,x,y,w,h,20,20,w*z,h*z);
+const d=g.getImageData(20,20,c.width-40,c.height-40),p=d.data;for(let i=0;i<p.length;i+=4){const v=255-(p[i]*.3+p[i+1]*.59+p[i+2]*.11);p[i]=p[i+1]=p[i+2]=Math.max(0,Math.min(255,(v-128)*1.5+128))}g.putImageData(d,20,20);return c}
+const raw=u=>new Promise(r=>{const m=new Image;m.onload=()=>r(m);m.src=u});
+// mỗi bố cục: vùng chứa chỉ số [x0,x1,y0,y1, mép trái của số tổng], tính theo tỉ lệ ảnh
+const LAYOUT=r=>r>2.2&&r<2.6?[[.49,.70,0,1,.66]]// card showcase ngang
+:r>1.15&&r<1.35?[[.39,.61,0,.485,.56]]// card Fribbels: bỏ di vật và Combat Stats
+:r>1.04&&r<1.15?[[.37,.667,.1,.35,.61],[.667,.965,.1,.35,.92]]// ảnh chia sẻ HoYoLAB: chỉ bảng thuộc tính nhân vật
+:r<.65?[[0,.5,0,1,.40],[.5,1,0,1,.88]]:null;// ảnh chụp HoYoLAB: 2 cột
+async function cardStats(b,w){const m=await raw(b.img),W=m.naturalWidth,H=m.naturalHeight,lay=LAYOUT(W/H);if(!lay)return false;
+const z=2400/W,lines=[],nums=[];
+for(const[a,c,t,u,edge]of lay){const x0=W*a,y0=H*t;await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});
+const d=(await w.recognize(cut(m,x0,y0,W*(c-a),H*(u-t),z))).data,back=q=>({x0:x0+(q.x0-20)/z,x1:x0+(q.x1-20)/z,y0:y0+(q.y0-20)/z,y1:y0+(q.y1-20)/z,col:a});
+lines.push(...d.lines.map(l=>({t:plain(l.text),...back(l.bbox)})));
+// chỉ lấy số tổng sát mép phải cột; số phụ nhỏ hơn hoặc nằm lệch trái bị loại
+nums.push(...d.words.map(x=>({t:x.text,edge:W*edge,...back(x.bbox)})).filter(n=>/\d/.test(n.t)&&n.x1>W*edge&&n.y1-n.y0>W*.0065))}
+if(nums.length<4)return false;
+await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789.%'});b.stats=[];
+for(const[k,re,type]of STAT){let v='';for(const l of lines){if(!re.test(l.t))continue;const cy=(l.y0+l.y1)/2,n=nums.filter(n=>n.col==l.col).map(n=>({n,d:(n.y0+n.y1)/2-cy})).filter(a=>a.d>-W*.008&&a.d<W*.016).sort((a,c)=>Math.abs(a.d)-Math.abs(c.d))[0]?.n;
+if(!n)continue;const h=n.y1-n.y0,left=Math.min(n.x0-h*.3,n.edge-W*.02),again=(await w.recognize(cut(m,left,n.y0-h*.3,n.x1+h*.4-left,h*1.6,80/h))).data.text.replace(/\s/g,''),len=s=>s.replace(/\D/g,'').length;
+v=fixNum(len(again)>=len(n.t)?again:n.t,type);break}
+b.stats.push({k,v,on:!!v&&['Tấn công','Tốc độ','TLBK','STBK'].includes(k)})}
+return true}
 async function hero(b,data,w,img){const lines=data.lines.map(l=>{let t='';const at=l.words.map(x=>{const i=t.length;t+=plain(x.text)+' ';return[i,x]});return{t,at,box:l.bbox}}),words=data.words;
-await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789.,%'});b.stats=[];
+if(!await cardStats(b,w)){await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789.,%'});b.stats=[];
 for(const[k,re,type]of STAT){let v='';for(const l of lines){const m=l.t.match(re);if(!m)continue;const first=(l.at.filter(a=>a[0]<=m.index).at(-1)||l.at[0])[1].bbox,h=first.y1-first.y0,cy=(first.y0+first.y1)/2;
 const end=(l.at.filter(a=>a[0]<m.index+m[0].length).at(-1)||l.at[0])[1].bbox.x1;
 const c=words.filter(x=>{const q=x.bbox,y=(q.y0+q.y1)/2;return q.x0>=end-4&&/^\D{0,2}\d[\d.,]*%?\W{0,2}$/.test(x.text)&&y>cy-h*.8&&y<cy+h*1.6&&q.y1-q.y0>h*.6}).sort((a,z)=>a.bbox.x0-z.bbox.x0);if(!c.length)continue;
 const q={...c[0].bbox};let raw=c[0].text;for(const x of c.slice(1)){const r=x.bbox;if(r.x0-q.x1>h*.5)break;raw+=x.text;q.x1=r.x1;q.y0=Math.min(q.y0,r.y0);q.y1=Math.max(q.y1,r.y1)}
 const x0=Math.max(end+2,q.x0-h*1.6),y0=Math.max(0,q.y0-h*.25),cw=q.x1+h*.4-x0,ch=q.y1+h*.25-y0,z=90/ch,cv=document.createElement('canvas'),g=cv.getContext('2d');cv.width=cw*z+40;cv.height=130;g.fillStyle='#fff';g.fillRect(0,0,cv.width,130);g.drawImage(img,x0,y0,cw,ch,20,20,cw*z,90);
 const again=(await w.recognize(cv)).data.text.replace(/\s/g,''),n=s=>s.replace(/\D/g,'').length;
-v=fixNum(n(again)>=n(raw)?again:raw,type);break}b.stats.push({k,v,on:!!v&&['Tấn công','Tốc độ','TLBK','STBK'].includes(k)})}
+v=fixNum(n(again)>=n(raw)?again:raw,type);break}b.stats.push({k,v,on:!!v&&['Tấn công','Tốc độ','TLBK','STBK'].includes(k)})}}
 const t=data.text,L=t.split('\n');
 const lv=L.findIndex(l=>/\bLv\b/i.test(l)),guess=lv>0&&L[lv-1].match(/\p{Lu}\p{Ll}+(?:\s*[-•·]?\s*\p{Lu}\p{Ll}+)*/u);if(guess)b.v=guess[0];
 let found=await findName(t);
@@ -256,10 +279,15 @@ const part=at.filter(a=>a[0]+1>m.index&&a[0]<m.index+m[0].length).map(a=>a[1]);i
 const x0=part[0].x0,x1=part.at(-1).x1,y=(part[0].y0+part[0].y1)/2,h=part[0].y1-part[0].y0;
 const c=d.words.map(w=>{const n=w.text.replace(/[.,]/g,'').match(/^\D?(\d{1,5})(\/\d+)?\D?$/),q=w.bbox,dy=(q.y0+q.y1)/2-y,row=Math.abs(dy)<h&&q.x0>=x1,col=q.x0<x1+h&&q.x1>x0-h&&Math.abs(dy)<h*4;return n&&(row||col)&&{v:n[1],d:row?(q.x0-x1)/3+Math.abs(dy):Math.abs(dy)}}).filter(Boolean).sort((a,b)=>a.d-b.d)[0];
 if(c)return c.v}}
+// ảnh HoYoLAB: nhãn bị cắt "…" nên tìm hàng nhãn rồi đọc 4 ô số ngay phía trên
+async function hoyo(d,img,w){const k=Math.min(3,2200/(await raw(img)).width),m=await raw(img),W=m.width;
+const l=d.lines.find(l=>/so ngay|days? act/.test(plain(l.text)));if(!l)return[];const y=(l.bbox.y0+l.bbox.y1)/2/k-W*.047,out=[];
+await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789'});
+for(const x of[.198,.399,.601,.804])out.push((await w.recognize(cut(m,W*(x-.085),y-W*.028,W*.17,W*.056,100/(W*.056)))).data.text.replace(/\D/g,''));return out}
 async function readPage(n,p,b){const w=await Tesseract.createWorker('vie+eng');try{await w.setParameters({tessedit_pageseg_mode:n==0?'11':'3'});
 const d=(await w.recognize(await prep(b.img))).data,t=d.text,q=plain(t),flat=t.replace(/(\d)[.,](\d{3})/g,'$1$2');let got=0;
 const put=(x,k,v)=>{if(x&&v){x[k]=v;got++}},stat=p.blocks.filter(x=>x.t=='stat');
-if(n==0){for(const x of stat){const r=PROFILE.find(r=>r[0].test(plain(x.tag)));r&&put(x,'v',near(d,r[1]))}const id=t.match(/(?<!\d)\d{9}(?!\d)/);id&&put(p,'uid','UID: '+id[0])}
+if(n==0){const h=await hoyo(d,b.img,w);for(const x of stat){const i=PROFILE.findIndex(r=>r[0].test(plain(x.tag)));i>=0&&put(x,'v',h[i]||near(d,PROFILE[i][1]))}const id=t.match(/(?<!\d)\d{9}(?!\d)/);id&&put(p,'uid','UID: '+id[0])}
 else if(n==2){const r=flat.match(/\d+\s*\/\s*\d+/g);put(stat[0],'v',near(d,PROFILE[3][1])||r?.[0].split('/')[0].trim())}
 else if(n==3){const nums=(flat.replace(/(?<!\d)(20\d\d[\/.-]\d+[\/.-]\d+|\d{9})(?!\d)/g,' ').match(/(?<!\d)\d{4,6}(?!\d)/g)||[]).map(Number).filter(v=>v<2020||v>2035),
 list=[['Sao',flat.match(/\d{1,2}\s*\/\s*(12|36|45)(?!\d)/)?.[0].replace(/\s/g,'')],['Điểm',nums.length&&String(Math.max(...nums))],['Chu kỳ',q.match(/(?:chu ky|vong|cycles?)\D{0,10}(\d{1,3})(?!\d)/)?.[1]]].filter(x=>x[1]).map(([k,v])=>({k,v,on:true}));list.length&&put(b,'stats',list)}
