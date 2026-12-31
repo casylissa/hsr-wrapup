@@ -344,20 +344,19 @@ const q=g.getImageData(0,0,c.width,c.height),p=q.data;for(let i=0;i<p.length;i+=
 const id=nine((await w.recognize(c)).data.text);id&&got.push(id)}
 const n=x=>got.filter(y=>y==x).length;return got.sort((a,z)=>n(z)-n(a))[0]}
 let id=nine(d.text);if(id)return id;await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});return nine((await w.recognize(img)).data.text)}
-// 3 số cúp vàng/bạc/đồng nằm cùng hàng với nhãn "Mở Khóa Thành Tựu" trên HoYoLAB
-async function trophies(d,img,w){const m=await raw(img),W=m.naturalWidth,k=Math.min(3,2200/W),l=d.lines.find(l=>/mo khoa thanh/.test(plain(l.text)));if(!l)return;
-const y=(l.bbox.y0+l.bbox.y1)/2/k,h=W*.042,z=90/h,out=[];await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789'});
-for(const[a,e]of[[.534,.605],[.69,.76],[.845,.93]]){const c=document.createElement('canvas'),cw=W*(e-a);c.width=Math.round(cw*z)+40;c.height=130;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,130);g.drawImage(m,W*a,y-h/2,cw,h,20,20,cw*z,90);
-const q=g.getImageData(0,0,c.width,130),p=q.data;for(let i=0;i<p.length;i+=4)p[i]=p[i+1]=p[i+2]=p[i]*.3+p[i+1]*.59+p[i+2]*.11>190?0:255;g.putImageData(q,0,0);
-const t=(await w.recognize(c)).data.text.replace(/\D/g,'');if(!t)return;out.push(+t)}
-return out}
+// đọc hàng đầu ảnh chi tiết thành tựu: tổng + 3 cúp. Chỉ nhận khi tổng = vàng + bạc + đồng
+async function trophies(img,w){const m=await raw(img),W=m.naturalWidth,H=Math.min(m.naturalHeight,W),z=Math.min(3,2400/W);
+await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});
+for(const th of[0,150,190,120]){const c=document.createElement('canvas');c.width=Math.round(W*z);c.height=Math.round(H*z);const g=c.getContext('2d');g.drawImage(m,0,0,W,H,0,0,c.width,c.height);
+if(th){const q=g.getImageData(0,0,c.width,c.height),p=q.data;for(let i=0;i<p.length;i+=4)p[i]=p[i+1]=p[i+2]=p[i]*.3+p[i+1]*.59+p[i+2]*.11>th?0:255;g.putImageData(q,0,0)}
+const nums=(await w.recognize(c)).data.words.map(x=>({t:x.text.replace(/[.,]/g,''),x:x.bbox.x0,y:(x.bbox.y0+x.bbox.y1)/2})).filter(n=>/^\d{1,5}$/.test(n.t));
+for(const a of nums){const r=nums.filter(n=>n.x>a.x&&Math.abs(n.y-a.y)<c.width*.05).sort((p,q)=>p.x-q.x).map(n=>+n.t);
+for(let i=0;i+2<r.length;i++)if(+a.t>0&&r[i]+r[i+1]+r[i+2]==+a.t)return r.slice(i,i+3)}}}
 async function readPage(n,p,b){const w=await Tesseract.createWorker('vie+eng');try{await w.setParameters({tessedit_pageseg_mode:n==0?'11':'3'});
 const d=(await w.recognize(await prep(b.img))).data,t=d.text,q=plain(t),flat=t.replace(/(\d)[.,](\d{3})/g,'$1$2');let got=0;
 const put=(x,k,v)=>{if(x&&v){x[k]=v;got++}},stat=p.blocks.filter(x=>x.t=='stat');
 if(n==0){const h=await hoyo(d,b.img,w);for(const x of stat){const i=PROFILE.findIndex(r=>r[0].test(plain(x.tag)));i>=0&&put(x,'v',h[i]||near(d,PROFILE[i][1]))}const id=await findUid(d,b.img,w);id&&put(p,'uid','UID: '+id)}
-else if(n==2){const r=flat.match(/\d+\s*\/\s*\d+/g),c=await trophies(d,b.img,w);let v=near(d,PROFILE[3][1])||r?.[0].split('/')[0].trim();
-// tổng thành tựu = vàng + bạc + đồng (nhãn cùng hàng với cúp nên dễ bắt nhầm số cúp)
-const a=stat[0];if(a){a.stats=['Vàng','Bạc','Đồng'].map(k=>({k,v:'',on:false}));delete a.tiers;if(c&&c[0]+c[1]+c[2]<=(ACH||Infinity)){a.stats.forEach((x,i)=>Object.assign(x,{v:String(c[i]),on:true}));tally(a);v=a.v}}put(a,'v',v)}
+else if(n==2){const c=await trophies(b.img,w),a=stat[0];if(a&&c){a.stats=['Vàng','Bạc','Đồng'].map((k,i)=>({k,v:String(c[i]),on:true}));tally(a);got++}}
 else if(n==3){const nums=(flat.replace(/(?<!\d)(20\d\d[\/.-]\d+[\/.-]\d+|\d{9})(?!\d)/g,' ').match(/(?<!\d)\d{4,6}(?!\d)/g)||[]).map(Number).filter(v=>v<2020||v>2035),
 list=[['Sao',flat.match(/\d{1,2}\s*\/\s*(12|36|45)(?!\d)/)?.[0].replace(/\s/g,'')],['Điểm',nums.length&&String(Math.max(...nums))],['Chu kỳ',q.match(/(?:chu ky|vong|cycles?)\D{0,10}(\d{1,3})(?!\d)/)?.[1]]].filter(x=>x[1]).map(([k,v])=>({k,v,on:true}));list.length&&put(b,'stats',list)}
 else{let name;if(!b.ar){const c=await findName(t);name=c&&c[lang]}
@@ -369,6 +368,9 @@ let got=1;if(p==pages[1])await readCard(p.blocks[i]);else got=await readPage(pag
 if(!got){all();return m('Chưa tìm thấy thông tin phù hợp với trang này, bạn nhập tay giúp nhé.')}
 all();m(p==pages[1]&&p.blocks[i].noName?'Đã điền số nhưng chưa nhận ra tên, bạn gõ tên giúp nhé.':'Đã điền. Kiểm tra lại số vì OCR có thể đọc sai.')}catch(e){m('Không đọc được ảnh ở trình xem này. Mở file bằng Chrome, hoặc nhập tay.')}}
 const STD=['1003','1004','1101','1104','1107','1209','1211','23000','23002','23003','23004','23005','23012','23013'];
+// tướng giới hạn được thêm vào nhóm lệch, chỉ tính từ ngày được thêm
+const LATE={'1102':'2025-04-09','1205':'2025-04-09','1208':'2025-04-09','1006':'2026-04-22','1302':'2026-04-22','1221':'2026-04-22'};
+const isStd=(id,t)=>STD.includes(id)||!!LATE[id]&&(!t||t.slice(0,10)>=LATE[id]);
 async function decode(f){const u=new Uint8Array(await f.arrayBuffer()),out=[];
 const txt=a=>new TextDecoder(a[0]==255&&a[1]==254?'utf-16le':'utf-8').decode(a);
 const json=s=>{if(!s)return;try{const j=JSON.parse(s.slice(s.search(/[\[{]/),Math.max(s.lastIndexOf('}'),s.lastIndexOf(']'))+1));typeof j=='string'?json(j):out.push(j)}catch{}};
@@ -395,7 +397,7 @@ const rows=[];(function walk(o,g){if(!o||typeof o!='object')return;const item=St
 if((db[item]||item=='0'&&o.rarity)&&(time!=null||o.id!=null)){const d=typeof time=='number'?new Date(time<1e12?time*1000:time).toISOString():String(time||'');rows.push({id:String(o.id??o.uid??''),g:String(o.gacha_type??o.gachaType??g??''),r:+(o.rank_type??o.rankType??db[item]?.rarity),item,time:d})}
 else Object.entries(o).forEach(([k,v])=>walk(v,/^\d{1,2}$|departure|standard|character|light|cone|collab/i.test(k)&&!Array.isArray(o)?k:g))})(j);
 if(!rows.length)return say('Giải mã được nhưng không thấy lượt roll. Các mục trong tệp: '+Object.keys(j).join(', '));
-const pity={},carry={},five=[];let total=0;rows.sort((a,b)=>a.time.localeCompare(b.time)||a.id.length-b.id.length||a.id.localeCompare(b.id)).forEach(x=>{pity[x.g]=(pity[x.g]||0)+1;const inY=!x.time||x.time.startsWith(year);if(inY)total++;if(x.r==5){const std=STD.includes(x.item),lost=carry[x.g]||0,sum=lost+pity[x.g];carry[x.g]=std?sum:0;if(inY&&!/^(1|2|standard|departure)$/i.test(x.g)){const d=db[x.item];five.push({p:pity[x.g],lc:x.item.length>4,n:d?.name||x.n||x.item,icon:d?base+d.icon:'',d:x.time.slice(5,10),std,lost,sum})}pity[x.g]=0}});
+const pity={},carry={},five=[];let total=0;rows.sort((a,b)=>a.time.localeCompare(b.time)||a.id.length-b.id.length||a.id.localeCompare(b.id)).forEach(x=>{pity[x.g]=(pity[x.g]||0)+1;const inY=!x.time||x.time.startsWith(year);if(inY)total++;if(x.r==5){const std=isStd(x.item,x.time),lost=carry[x.g]||0,sum=lost+pity[x.g];carry[x.g]=std?sum:0;if(inY&&!/^(1|2|standard|departure)$/i.test(x.g)){const d=db[x.item];five.push({p:pity[x.g],lc:x.item.length>4,n:d?.name||x.n||x.item,icon:d?base+d.icon:'',d:x.time.slice(5,10),std,lost,sum})}pity[x.g]=0}});
 const bl=pg().blocks,L=bl.filter(b=>b.t=='list'),S=cur==4?bl.filter(b=>b.t=='stat'):[];
 L[0]&&(L[0].list=cur!=4&&L.length==1?five:five.filter(x=>!x.lc));L[1]&&(L[1].list=five.filter(x=>x.lc));
 const s=[...five].sort((a,b)=>a.p-b.p),ch=five.filter(x=>!x.lc),set=(k,v,t)=>S[k]&&(S[k].v=String(v),S[k].txt=tx(t,lang=='en'));
